@@ -1,0 +1,1080 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UV Defense: Stop Skin Cancer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            padding: 20px;
+        }
+
+        body.game-active {
+            overflow: hidden;
+        }
+
+        #menu {
+            text-align: center;
+            background: rgba(255,255,255,0.1);
+            padding: 50px;
+            border-radius: 20px;
+            backdrop-filter: blur(10px);
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        #menu h1 {
+            font-size: 3em;
+            margin-bottom: 20px;
+            text-shadow: 0 0 20px rgba(255,255,255,0.5);
+        }
+
+        #menu p {
+            font-size: 1.2em;
+            margin-bottom: 30px;
+            line-height: 1.6;
+        }
+
+        .game-container {
+            display: none;
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+
+        .hud {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            background: rgba(0,0,0,0.7);
+            padding: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 100;
+            flex-wrap: wrap;
+        }
+
+        .stat {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 5px 15px;
+        }
+
+        .stat-label {
+            font-size: 0.8em;
+            opacity: 0.8;
+            margin-bottom: 5px;
+        }
+
+        .stat-value {
+            font-size: 1.5em;
+            font-weight: bold;
+        }
+
+        .health-bar {
+            width: 200px;
+            height: 20px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 10px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .health-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #84fab0 0%, #8fd3f4 100%);
+            transition: width 0.3s;
+        }
+
+        .game-area {
+            position: absolute;
+            top: 80px;
+            bottom: 200px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 800px;
+            max-width: 90vw;
+            background: rgba(255,255,255,0.05);
+            border: 2px solid rgba(255,255,255,0.2);
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .cell-layer {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 100px;
+            background: rgba(132, 250, 176, 0.1);
+            border-top: 2px solid rgba(132, 250, 176, 0.3);
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            padding: 10px;
+        }
+
+        .cell {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5em;
+            transition: all 0.3s;
+            position: relative;
+        }
+
+        .cell.healthy {
+            background: linear-gradient(135deg, #84fab0 0%, #8fd3f4 100%);
+            box-shadow: 0 0 20px rgba(132, 250, 176, 0.5);
+        }
+
+        .cell.damaged {
+            background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%);
+            animation: pulse 1s infinite;
+        }
+
+        .cell.cancer {
+            background: linear-gradient(135deg, #ff6b6b 0%, #c92a2a 100%);
+            animation: shake 0.5s infinite;
+        }
+
+        .shield {
+            position: absolute;
+            top: -15px;
+            font-size: 2em;
+            animation: float 1s infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-5px); }
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0) rotate(0deg); }
+            25% { transform: translateX(-3px) rotate(-5deg); }
+            75% { transform: translateX(3px) rotate(5deg); }
+        }
+
+        .uv-ray {
+            position: absolute;
+            width: 30px;
+            height: 30px;
+            background: radial-gradient(circle, #ff6b6b, #ff0000);
+            border-radius: 50%;
+            box-shadow: 0 0 20px #ff0000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2em;
+            transition: all 0.1s;
+        }
+
+        .repair-kit {
+            position: absolute;
+            width: 35px;
+            height: 35px;
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            border-radius: 50%;
+            box-shadow: 0 0 15px #00f2fe;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3em;
+            animation: float 2s infinite;
+        }
+
+        .controls {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 180px;
+            background: rgba(0,0,0,0.8);
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            padding: 20px;
+            flex-wrap: wrap;
+        }
+
+        .action-button {
+            padding: 15px 30px;
+            font-size: 1.1em;
+            border: 2px solid white;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: bold;
+            position: relative;
+            min-width: 150px;
+            text-align: center;
+        }
+
+        .action-button:hover:not(:disabled) {
+            transform: scale(1.05);
+            box-shadow: 0 0 20px rgba(255,255,255,0.5);
+        }
+
+        .action-button:active:not(:disabled) {
+            transform: scale(0.95);
+        }
+
+        .action-button:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+        }
+
+        .action-button.sunscreen {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+        }
+
+        .action-button.clothing {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+        }
+
+        .action-button.repair {
+            background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
+            color: white;
+        }
+
+        .action-button.treatment {
+            background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
+            color: white;
+        }
+
+        .cooldown-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.7);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 10px;
+            font-size: 1.5em;
+        }
+
+        .message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.9);
+            padding: 30px 50px;
+            border-radius: 15px;
+            font-size: 1.5em;
+            text-align: center;
+            z-index: 200;
+            min-width: 300px;
+        }
+
+        .btn {
+            padding: 15px 40px;
+            font-size: 1.2em;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: bold;
+            margin: 10px;
+            transition: all 0.3s;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 5px 20px rgba(0,0,0,0.3);
+        }
+
+        .difficulty-select {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            margin-top: 30px;
+        }
+
+        .diff-btn {
+            padding: 20px 40px;
+            font-size: 1.3em;
+            border: 3px solid white;
+            border-radius: 15px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: bold;
+        }
+
+        .diff-btn.easy {
+            background: linear-gradient(135deg, #84fab0 0%, #8fd3f4 100%);
+            color: #333;
+        }
+
+        .diff-btn.medium {
+            background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%);
+            color: #333;
+        }
+
+        .diff-btn.hard {
+            background: linear-gradient(135deg, #ff6b6b 0%, #c92a2a 100%);
+            color: white;
+        }
+
+        .diff-btn:hover {
+            transform: scale(1.1);
+            box-shadow: 0 0 30px rgba(255,255,255,0.5);
+        }
+
+        .particle {
+            position: absolute;
+            pointer-events: none;
+            animation: particle-fade 1s forwards;
+        }
+
+        @keyframes particle-fade {
+            0% { opacity: 1; transform: scale(1); }
+            100% { opacity: 0; transform: scale(0); }
+        }
+
+        .wave-indicator {
+            position: absolute;
+            top: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(255,107,107,0.9);
+            padding: 15px 30px;
+            border-radius: 10px;
+            font-size: 1.5em;
+            font-weight: bold;
+            z-index: 50;
+            animation: pulse 1s infinite;
+        }
+
+        .instructions {
+            background: rgba(255,255,255,0.1);
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 20px;
+            text-align: left;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .instructions h3 {
+            margin-bottom: 10px;
+        }
+
+        .instructions ul {
+            margin-left: 20px;
+        }
+
+        .instructions li {
+            margin: 5px 0;
+        }
+    </style>
+</head>
+<body>
+    <div id="menu">
+        <h1>🎮 UV DEFENSE</h1>
+        <p style="font-size: 1.4em; margin-bottom: 10px;">Stop Skin Cancer</p>
+        
+        <div class="instructions">
+            <h3>📋 How to Play</h3>
+            <ul>
+                <li><strong>Defend your cells</strong> from falling UV rays ☀️</li>
+                <li><strong>Click UV rays</strong> to block them with protection</li>
+                <li><strong>Collect repair kits</strong> 🔧 to fix damaged cells</li>
+                <li><strong>Use abilities</strong> strategically (they have cooldowns!)</li>
+                <li><strong>Survive waves</strong> of increasing UV intensity</li>
+                <li><strong>Don't let cancer cells</strong> reach 5 or game over!</li>
+            </ul>
+            <br>
+            <h3>🎯 Abilities (Limited Uses!)</h3>
+            <ul>
+                <li><strong>🧴 Sunscreen (3 uses, 15s cooldown)</strong> - Block all UV for 5 seconds</li>
+                <li><strong>👕 Clothing (5 uses, 10s cooldown)</strong> - Slow down UV rays for 8 seconds</li>
+                <li><strong>🔧 Emergency Repair (2 uses, 20s cooldown)</strong> - Repair all damaged cells</li>
+                <li><strong>🛡️ Immune Boost (1 use, 30s cooldown)</strong> - Remove up to 3 cancer cells</li>
+            </ul>
+            <br>
+            <p style="color: #ff6b6b; font-weight: bold;">⚠️ Use your abilities wisely - they're limited!</p>
+        </div>
+
+        <p style="margin-top: 30px; font-size: 1.1em;">Select Difficulty:</p>
+        <div class="difficulty-select">
+            <button class="diff-btn easy" onclick="startGame('easy')">
+                😊 EASY<br>
+                <small style="font-size: 0.7em;">Slow UV rays</small>
+            </button>
+            <button class="diff-btn medium" onclick="startGame('medium')">
+                😐 MEDIUM<br>
+                <small style="font-size: 0.7em;">Normal speed</small>
+            </button>
+            <button class="diff-btn hard" onclick="startGame('hard')">
+                😱 HARD<br>
+                <small style="font-size: 0.7em;">Fast & intense!</small>
+            </button>
+        </div>
+    </div>
+
+    <div class="game-container" id="gameContainer">
+        <div class="hud">
+            <div class="stat">
+                <div class="stat-label">Wave</div>
+                <div class="stat-value" id="wave">1</div>
+            </div>
+            <div class="stat">
+                <div class="stat-label">Score</div>
+                <div class="stat-value" id="score">0</div>
+            </div>
+            <div class="stat">
+                <div class="stat-label">Healthy</div>
+                <div class="stat-value" style="color: #84fab0;" id="healthy">5</div>
+            </div>
+            <div class="stat">
+                <div class="stat-label">Damaged</div>
+                <div class="stat-value" style="color: #fcb69f;" id="damaged">0</div>
+            </div>
+            <div class="stat">
+                <div class="stat-label">Cancer</div>
+                <div class="stat-value" style="color: #ff6b6b;" id="cancer">0</div>
+            </div>
+            <div class="stat">
+                <div class="stat-label">DNA Health</div>
+                <div class="health-bar">
+                    <div class="health-fill" id="healthBar" style="width: 100%;"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="game-area" id="gameArea">
+            <div class="cell-layer" id="cellLayer"></div>
+        </div>
+
+        <div class="controls">
+            <button class="action-button sunscreen" id="sunscreenBtn" onclick="useSunscreen()">
+                🧴 Sunscreen<br>
+                <small>Block all UV (5s)</small><br>
+                <small id="sunscreenUses" style="font-weight: bold;">Uses: 3/3</small>
+            </button>
+            <button class="action-button clothing" id="clothingBtn" onclick="useClothing()">
+                👕 Clothing<br>
+                <small>Slow UV rays (8s)</small><br>
+                <small id="clothingUses" style="font-weight: bold;">Uses: 5/5</small>
+            </button>
+            <button class="action-button repair" id="repairBtn" onclick="useRepair()">
+                🔧 Emergency Repair<br>
+                <small>Fix damaged cells</small><br>
+                <small id="repairUses" style="font-weight: bold;">Uses: 2/2</small>
+            </button>
+            <button class="action-button treatment" id="treatmentBtn" onclick="useTreatment()">
+                🛡️ Immune Boost<br>
+                <small>Remove cancer</small><br>
+                <small id="treatmentUses" style="font-weight: bold;">Uses: 1/1</small>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        let game = {
+            active: false,
+            difficulty: 'medium',
+            wave: 1,
+            score: 0,
+            cells: {
+                healthy: 5,
+                damaged: 0,
+                cancer: 0
+            },
+            uvRays: [],
+            repairKits: [],
+            abilities: {
+                sunscreen: { ready: true, cooldown: 15000, duration: 5000, active: false, uses: 3, maxUses: 3 },
+                clothing: { ready: true, cooldown: 10000, duration: 8000, active: false, uses: 5, maxUses: 5 },
+                repair: { ready: true, cooldown: 20000, uses: 2, maxUses: 2 },
+                treatment: { ready: true, cooldown: 30000, uses: 1, maxUses: 1 }
+            },
+            protected: false,
+            lastSpawn: 0,
+            lastRepairSpawn: 0,
+            waveStartTime: 0,
+            waveDuration: 30000,
+            cellMutationTimer: 0
+        };
+
+        const difficulties = {
+            easy: { speed: 1, spawnRate: 2000, rayCount: 1 },
+            medium: { speed: 1.5, spawnRate: 1500, rayCount: 2 },
+            hard: { speed: 2.5, spawnRate: 1000, rayCount: 3 }
+        };
+
+        function startGame(difficulty) {
+            game.difficulty = difficulty;
+            document.getElementById('menu').style.display = 'none';
+            document.getElementById('gameContainer').style.display = 'block';
+            document.body.classList.add('game-active');
+            game.active = true;
+            game.waveStartTime = Date.now();
+            initializeCells();
+            updateAbilityDisplay();
+            gameLoop();
+        }
+
+        function initializeCells() {
+            const cellLayer = document.getElementById('cellLayer');
+            cellLayer.innerHTML = '';
+            
+            for (let i = 0; i < 5; i++) {
+                const cell = document.createElement('div');
+                cell.className = 'cell healthy';
+                cell.innerHTML = '🧬';
+                cell.id = `cell-${i}`;
+                cellLayer.appendChild(cell);
+            }
+        }
+
+        function updateDisplay() {
+            document.getElementById('wave').textContent = game.wave;
+            document.getElementById('score').textContent = game.score;
+            document.getElementById('healthy').textContent = game.cells.healthy;
+            document.getElementById('damaged').textContent = game.cells.damaged;
+            document.getElementById('cancer').textContent = game.cells.cancer;
+
+            const totalCells = game.cells.healthy + game.cells.damaged + game.cells.cancer;
+            const healthPercent = (game.cells.healthy / totalCells) * 100;
+            document.getElementById('healthBar').style.width = healthPercent + '%';
+
+            // Update cell visuals
+            const cellLayer = document.getElementById('cellLayer');
+            cellLayer.innerHTML = '';
+            
+            for (let i = 0; i < game.cells.healthy; i++) {
+                const cell = document.createElement('div');
+                cell.className = 'cell healthy';
+                cell.innerHTML = '🧬';
+                if (game.protected) {
+                    const shield = document.createElement('div');
+                    shield.className = 'shield';
+                    shield.textContent = '🛡️';
+                    cell.appendChild(shield);
+                }
+                cellLayer.appendChild(cell);
+            }
+            
+            for (let i = 0; i < game.cells.damaged; i++) {
+                const cell = document.createElement('div');
+                cell.className = 'cell damaged';
+                cell.innerHTML = '⚠️';
+                cellLayer.appendChild(cell);
+            }
+            
+            for (let i = 0; i < game.cells.cancer; i++) {
+                const cell = document.createElement('div');
+                cell.className = 'cell cancer';
+                cell.innerHTML = '☠️';
+                cellLayer.appendChild(cell);
+            }
+        }
+
+        function updateAbilityDisplay() {
+            document.getElementById('sunscreenUses').textContent = 
+                `Uses: ${game.abilities.sunscreen.uses}/${game.abilities.sunscreen.maxUses}`;
+            document.getElementById('clothingUses').textContent = 
+                `Uses: ${game.abilities.clothing.uses}/${game.abilities.clothing.maxUses}`;
+            document.getElementById('repairUses').textContent = 
+                `Uses: ${game.abilities.repair.uses}/${game.abilities.repair.maxUses}`;
+            document.getElementById('treatmentUses').textContent = 
+                `Uses: ${game.abilities.treatment.uses}/${game.abilities.treatment.maxUses}`;
+            
+            // Disable buttons if no uses left
+            if (game.abilities.sunscreen.uses <= 0) {
+                document.getElementById('sunscreenBtn').disabled = true;
+            }
+            if (game.abilities.clothing.uses <= 0) {
+                document.getElementById('clothingBtn').disabled = true;
+            }
+            if (game.abilities.repair.uses <= 0) {
+                document.getElementById('repairBtn').disabled = true;
+            }
+            if (game.abilities.treatment.uses <= 0) {
+                document.getElementById('treatmentBtn').disabled = true;
+            }
+        }
+
+        function spawnUVRay() {
+            const gameArea = document.getElementById('gameArea');
+            const config = difficulties[game.difficulty];
+            
+            for (let i = 0; i < config.rayCount; i++) {
+                const ray = document.createElement('div');
+                ray.className = 'uv-ray';
+                ray.innerHTML = '☀️';
+                ray.style.left = Math.random() * (gameArea.offsetWidth - 30) + 'px';
+                ray.style.top = '-30px';
+                
+                const rayData = {
+                    element: ray,
+                    y: -30,
+                    x: parseFloat(ray.style.left),
+                    speed: config.speed * (0.8 + Math.random() * 0.4)
+                };
+                
+                if (game.abilities.clothing.active) {
+                    rayData.speed *= 0.4;
+                }
+                
+                game.uvRays.push(rayData);
+                gameArea.appendChild(ray);
+                
+                ray.addEventListener('click', () => clickUVRay(rayData));
+            }
+        }
+
+        function clickUVRay(rayData) {
+            if (!game.active) return;
+            
+            const index = game.uvRays.indexOf(rayData);
+            if (index > -1) {
+                game.uvRays.splice(index, 1);
+                if (rayData.element && rayData.element.parentNode) {
+                    rayData.element.remove();
+                }
+                game.score += 10;
+                createParticle(rayData.x, rayData.y, '💥');
+                updateDisplay();
+            }
+        }
+
+        function spawnRepairKit() {
+            const gameArea = document.getElementById('gameArea');
+            const kit = document.createElement('div');
+            kit.className = 'repair-kit';
+            kit.innerHTML = '🔧';
+            kit.style.left = Math.random() * (gameArea.offsetWidth - 35) + 'px';
+            kit.style.top = '-35px';
+            
+            const kitData = {
+                element: kit,
+                y: -35,
+                x: parseFloat(kit.style.left),
+                speed: 1.5
+            };
+            
+            game.repairKits.push(kitData);
+            gameArea.appendChild(kit);
+            
+            kit.addEventListener('click', () => collectRepairKit(kitData));
+        }
+
+        function collectRepairKit(kitData) {
+            if (!game.active) return;
+            
+            const index = game.repairKits.indexOf(kitData);
+            if (index > -1) {
+                game.repairKits.splice(index, 1);
+                if (kitData.element && kitData.element.parentNode) {
+                    kitData.element.remove();
+                }
+                
+                if (game.cells.damaged > 0) {
+                    const repaired = Math.min(2, game.cells.damaged);
+                    game.cells.damaged -= repaired;
+                    game.cells.healthy += repaired;
+                    game.score += repaired * 20;
+                    createParticle(kitData.x, kitData.y, '✨');
+                    updateDisplay();
+                }
+            }
+        }
+
+        function createParticle(x, y, emoji) {
+            const particle = document.createElement('div');
+            particle.className = 'particle';
+            particle.style.left = x + 'px';
+            particle.style.top = y + 'px';
+            particle.style.fontSize = '2em';
+            particle.textContent = emoji;
+            document.getElementById('gameArea').appendChild(particle);
+            setTimeout(() => particle.remove(), 1000);
+        }
+
+        function updateUVRays(deltaTime) {
+            const gameArea = document.getElementById('gameArea');
+            const gameAreaHeight = gameArea.offsetHeight;
+            
+            // Use reverse loop to safely remove items while iterating
+            for (let i = game.uvRays.length - 1; i >= 0; i--) {
+                const ray = game.uvRays[i];
+                ray.y += ray.speed;
+                ray.element.style.top = ray.y + 'px';
+                
+                // Check if ray hit cells
+                if (ray.y >= gameAreaHeight - 120) {
+                    if (!game.protected && !game.abilities.sunscreen.active) {
+                        // Damage a cell
+                        if (game.cells.healthy > 0) {
+                            game.cells.healthy--;
+                            game.cells.damaged++;
+                            game.score -= 15;
+                            createParticle(ray.x, ray.y, '💥');
+                        }
+                    } else {
+                        // Blocked!
+                        game.score += 5;
+                        createParticle(ray.x, ray.y, '🛡️');
+                    }
+                    
+                    // Remove the ray
+                    if (ray.element && ray.element.parentNode) {
+                        ray.element.remove();
+                    }
+                    game.uvRays.splice(i, 1);
+                }
+            }
+        }
+
+        function updateRepairKits(deltaTime) {
+            const gameArea = document.getElementById('gameArea');
+            const gameAreaHeight = gameArea.offsetHeight;
+            
+            // Use reverse loop to safely remove items while iterating
+            for (let i = game.repairKits.length - 1; i >= 0; i--) {
+                const kit = game.repairKits[i];
+                kit.y += kit.speed;
+                kit.element.style.top = kit.y + 'px';
+                
+                if (kit.y >= gameAreaHeight) {
+                    if (kit.element && kit.element.parentNode) {
+                        kit.element.remove();
+                    }
+                    game.repairKits.splice(i, 1);
+                }
+            }
+        }
+
+        function updateCellMutations(deltaTime) {
+            game.cellMutationTimer += deltaTime;
+            
+            // Damaged cells can mutate every 4 seconds (faster than before)
+            if (game.cellMutationTimer >= 4000 && game.cells.damaged > 0) {
+                game.cellMutationTimer = 0;
+                
+                // 40% chance per damaged cell to mutate (higher than before)
+                let mutations = 0;
+                for (let i = 0; i < game.cells.damaged; i++) {
+                    if (Math.random() < 0.4) {
+                        mutations++;
+                    }
+                }
+                
+                if (mutations > 0) {
+                    game.cells.damaged -= mutations;
+                    game.cells.cancer += mutations;
+                    game.score -= mutations * 30;
+                    showMessage(`⚠️ ${mutations} cell(s) mutated into cancer!`, 2000);
+                }
+            }
+        }
+
+        function useSunscreen() {
+            if (!game.abilities.sunscreen.ready || game.abilities.sunscreen.uses <= 0) return;
+            
+            game.abilities.sunscreen.ready = false;
+            game.abilities.sunscreen.active = true;
+            game.abilities.sunscreen.uses--;
+            game.protected = true;
+            
+            const btn = document.getElementById('sunscreenBtn');
+            btn.disabled = true;
+            
+            updateAbilityDisplay();
+            
+            // Duration
+            setTimeout(() => {
+                game.abilities.sunscreen.active = false;
+                game.protected = false;
+                updateDisplay();
+            }, game.abilities.sunscreen.duration);
+            
+            // Cooldown
+            let cooldownTime = game.abilities.sunscreen.cooldown;
+            const cooldownOverlay = document.createElement('div');
+            cooldownOverlay.className = 'cooldown-overlay';
+            btn.appendChild(cooldownOverlay);
+            
+            const interval = setInterval(() => {
+                cooldownTime -= 100;
+                cooldownOverlay.textContent = Math.ceil(cooldownTime / 1000) + 's';
+                
+                if (cooldownTime <= 0) {
+                    clearInterval(interval);
+                    cooldownOverlay.remove();
+                    if (game.abilities.sunscreen.uses > 0) {
+                        btn.disabled = false;
+                        game.abilities.sunscreen.ready = true;
+                    }
+                }
+            }, 100);
+            
+            updateDisplay();
+        }
+
+        function useClothing() {
+            if (!game.abilities.clothing.ready || game.abilities.clothing.uses <= 0) return;
+            
+            game.abilities.clothing.ready = false;
+            game.abilities.clothing.active = true;
+            game.abilities.clothing.uses--;
+            
+            const btn = document.getElementById('clothingBtn');
+            btn.disabled = true;
+            
+            updateAbilityDisplay();
+            
+            // Slow down existing rays
+            game.uvRays.forEach(ray => {
+                ray.speed *= 0.4;
+            });
+            
+            // Duration
+            setTimeout(() => {
+                game.abilities.clothing.active = false;
+            }, game.abilities.clothing.duration);
+            
+            // Cooldown
+            let cooldownTime = game.abilities.clothing.cooldown;
+            const cooldownOverlay = document.createElement('div');
+            cooldownOverlay.className = 'cooldown-overlay';
+            btn.appendChild(cooldownOverlay);
+            
+            const interval = setInterval(() => {
+                cooldownTime -= 100;
+                cooldownOverlay.textContent = Math.ceil(cooldownTime / 1000) + 's';
+                
+                if (cooldownTime <= 0) {
+                    clearInterval(interval);
+                    cooldownOverlay.remove();
+                    if (game.abilities.clothing.uses > 0) {
+                        btn.disabled = false;
+                        game.abilities.clothing.ready = true;
+                    }
+                }
+            }, 100);
+        }
+
+        function useRepair() {
+            if (!game.abilities.repair.ready || game.cells.damaged === 0 || game.abilities.repair.uses <= 0) return;
+            
+            game.abilities.repair.ready = false;
+            game.abilities.repair.uses--;
+            
+            const repaired = game.cells.damaged;
+            game.cells.damaged = 0;
+            game.cells.healthy += repaired;
+            game.score += repaired * 25;
+            
+            const btn = document.getElementById('repairBtn');
+            btn.disabled = true;
+            
+            updateAbilityDisplay();
+            
+            showMessage(`🔧 Repaired ${repaired} cell(s)!`, 2000);
+            
+            // Cooldown
+            let cooldownTime = game.abilities.repair.cooldown;
+            const cooldownOverlay = document.createElement('div');
+            cooldownOverlay.className = 'cooldown-overlay';
+            btn.appendChild(cooldownOverlay);
+            
+            const interval = setInterval(() => {
+                cooldownTime -= 100;
+                cooldownOverlay.textContent = Math.ceil(cooldownTime / 1000) + 's';
+                
+                if (cooldownTime <= 0) {
+                    clearInterval(interval);
+                    cooldownOverlay.remove();
+                    if (game.abilities.repair.uses > 0) {
+                        btn.disabled = false;
+                        game.abilities.repair.ready = true;
+                    }
+                }
+            }, 100);
+            
+            updateDisplay();
+        }
+
+        function useTreatment() {
+            if (!game.abilities.treatment.ready || game.cells.cancer === 0 || game.abilities.treatment.uses <= 0) return;
+            
+            game.abilities.treatment.ready = false;
+            game.abilities.treatment.uses--;
+            
+            const removed = Math.min(3, game.cells.cancer);
+            game.cells.cancer -= removed;
+            game.cells.healthy += removed;
+            game.score += removed * 50;
+            
+            const btn = document.getElementById('treatmentBtn');
+            btn.disabled = true;
+            
+            updateAbilityDisplay();
+            
+            showMessage(`🛡️ Removed ${removed} cancer cell(s)!`, 2000);
+            
+            // Cooldown
+            let cooldownTime = game.abilities.treatment.cooldown;
+            const cooldownOverlay = document.createElement('div');
+            cooldownOverlay.className = 'cooldown-overlay';
+            btn.appendChild(cooldownOverlay);
+            
+            const interval = setInterval(() => {
+                cooldownTime -= 100;
+                cooldownOverlay.textContent = Math.ceil(cooldownTime / 1000) + 's';
+                
+                if (cooldownTime <= 0) {
+                    clearInterval(interval);
+                    cooldownOverlay.remove();
+                    if (game.abilities.treatment.uses > 0) {
+                        btn.disabled = false;
+                        game.abilities.treatment.ready = true;
+                    }
+                }
+            }, 100);
+            
+            updateDisplay();
+        }
+
+        function showMessage(text, duration) {
+            const msg = document.createElement('div');
+            msg.className = 'message';
+            msg.textContent = text;
+            document.body.appendChild(msg);
+            
+            setTimeout(() => msg.remove(), duration);
+        }
+
+        function checkWaveComplete() {
+            const elapsed = Date.now() - game.waveStartTime;
+            
+            if (elapsed >= game.waveDuration) {
+                game.wave++;
+                game.score += 100;
+                game.waveStartTime = Date.now();
+                
+                showMessage(`🎉 Wave ${game.wave - 1} Complete! +100 points`, 3000);
+                
+                // Clear all UV rays
+                game.uvRays.forEach(ray => ray.element.remove());
+                game.uvRays = [];
+            }
+        }
+
+        function checkGameOver() {
+            if (game.cells.cancer >= 5) {
+                game.active = false;
+                endGame(false);
+            } else if (game.cells.healthy === 0 && game.cells.damaged === 0) {
+                game.active = false;
+                endGame(false);
+            }
+        }
+
+        function endGame(won) {
+            const msg = document.createElement('div');
+            msg.className = 'message';
+            msg.style.padding = '50px';
+            
+            if (won) {
+                msg.innerHTML = `
+                    <h2 style="font-size: 2.5em; margin-bottom: 20px;">🎉 VICTORY!</h2>
+                    <p style="font-size: 1.3em;">Final Score: ${game.score}</p>
+                    <p style="margin: 20px 0;">Wave: ${game.wave}</p>
+                `;
+            } else {
+                msg.innerHTML = `
+                    <h2 style="font-size: 2.5em; margin-bottom: 20px; color: #ff6b6b;">💀 GAME OVER</h2>
+                    <p style="font-size: 1.3em;">Cancer cells reached critical mass</p>
+                    <p style="margin: 20px 0;">Final Score: ${game.score}</p>
+                    <p>Wave: ${game.wave}</p>
+                `;
+            }
+            
+            const restartBtn = document.createElement('button');
+            restartBtn.className = 'btn';
+            restartBtn.textContent = '🔄 Play Again';
+            restartBtn.onclick = () => location.reload();
+            msg.appendChild(restartBtn);
+            
+            document.body.appendChild(msg);
+        }
+
+        let lastTime = Date.now();
+        let spawnTimer = 0;
+        let repairSpawnTimer = 0;
+
+        function gameLoop() {
+            if (!game.active) return;
+            
+            const currentTime = Date.now();
+            const deltaTime = currentTime - lastTime;
+            lastTime = currentTime;
+            
+            spawnTimer += deltaTime;
+            repairSpawnTimer += deltaTime;
+            
+            const config = difficulties[game.difficulty];
+            
+            // Spawn UV rays
+            if (spawnTimer >= config.spawnRate) {
+                spawnTimer = 0;
+                spawnUVRay();
+            }
+            
+            // Spawn repair kits occasionally (less frequent now)
+            if (repairSpawnTimer >= 12000) {
+                repairSpawnTimer = 0;
+                if (Math.random() < 0.3) {
+                    spawnRepairKit();
+                }
+            }
+            
+            updateUVRays(deltaTime);
+            updateRepairKits(deltaTime);
+            updateCellMutations(deltaTime);
+            checkWaveComplete();
+            checkGameOver();
+            updateDisplay();
+            
+            requestAnimationFrame(gameLoop);
+        }
+    </script>
+</body>
+</html>
